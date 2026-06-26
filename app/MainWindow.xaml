@@ -86,6 +86,20 @@
                     <TextBlock x:Name="TxtCapWhy" Text="" Foreground="{StaticResource bMuted}" FontSize="11" TextWrapping="Wrap"/>
                   </StackPanel>
                 </Border>
+
+                <Border CornerRadius="12" Background="{StaticResource bCard2}" Margin="0,12,0,0" Padding="14,11">
+                  <Grid>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                      <TextBlock Text="AUTO AO TROCAR MONITOR" Foreground="{StaticResource bMuted}" FontSize="10.5" FontWeight="SemiBold"/>
+                      <TextBlock x:Name="TxtAuto" Text="desligado" Foreground="{StaticResource bMuted}" FontSize="12" FontWeight="SemiBold" Margin="0,1,0,0"/>
+                    </StackPanel>
+                    <Button x:Name="BtnAuto" Grid.Column="1" Style="{StaticResource Ghost}" Content="ATIVAR" Padding="16,8" Click="Auto_Click"/>
+                  </Grid>
+                </Border>
               </StackPanel>
 
               <StackPanel Grid.Row="2">

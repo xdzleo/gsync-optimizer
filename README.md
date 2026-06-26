@@ -38,6 +38,9 @@ O app detecta o refresh **máximo real** de cada tela e deixa você escolher tra
 
 > Depois, dentro de cada jogo, ligue **NVIDIA Reflex = On** (essa parte é in-game e é o que dá o menor input lag — inclusive com Frame Generation).
 
+### Modo automático (trocar de monitor)
+O cap de FPS é específico do refresh do monitor. Se você troca de monitor (ou de Hz), ligue o botão **AUTO AO TROCAR MONITOR → ATIVAR**: ele registra uma tarefa de logon que roda um processo leve em segundo plano (`--watch`), detecta a troca de tela e **reaplica o cap correto sozinho**. As configs de driver (G-SYNC, V-SYNC, pre-render) já são globais e permanentes. Para desligar, clique **DESATIVAR**.
+
 ## DLSS 4 Multi Frame Generation (MFG 2x/4x)
 
 - **Reflex é obrigatório** com MFG (liga sozinho). A latência quase não muda de 2x→4x (~6 ms na RTX 5090) — quem manda na latência é o **FPS base** (mantenha 60+).

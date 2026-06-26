@@ -289,6 +289,118 @@ namespace GSyncOptimizer
             catch { }
         }
 
+        // ================= MODO AUTOMATICO (watcher + tarefa de logon) =================
+        public const string TaskName = "GSyncOptimizer-AutoCap";
+
+        public static string ExePath
+        {
+            get
+            {
+                try { var p = Environment.ProcessPath; if (!string.IsNullOrEmpty(p)) return p; } catch { }
+                return Process.GetCurrentProcess().MainModule.FileName;
+            }
+        }
+
+        // guarda o modo de cap escolhido (Primary/Lowest/Highest) pro watcher usar
+        static string ConfigPath => Path.Combine(Path.GetDirectoryName(ToolsDir.TrimEnd('\\')), "config.txt");
+        public static void SaveMode(string m) { try { File.WriteAllText(ConfigPath, m); } catch { } }
+        public static string LoadMode()
+        {
+            try { if (File.Exists(ConfigPath)) { var s = File.ReadAllText(ConfigPath).Trim(); if (s.Length > 0) return s; } } catch { }
+            return "Primary";
+        }
+
+        public static int CurrentCap(string mode)
+        {
+            var t = PickTarget(DetectMonitors(), mode);
+            return t != null ? t.Cap : 0;
+        }
+
+        // reaplica o cap pro monitor atual (chamado pelo watcher a cada troca de tela)
+        public static void WatchApply(Action<string> log)
+        {
+            string mode = LoadMode();
+            int cap = CurrentCap(mode);
+            if (cap <= 0) { log("sem monitor/cap"); return; }
+            string rtss = GetRtssDir();
+            if (rtss != null) ApplyRtssCap(rtss, cap, log);
+            else
+            {
+                try { var npi = EnsureNpi(log); var nip = BuildNip(cap, true); ApplyNip(npi, nip, log); }
+                catch (Exception ex) { log(ex.Message); }
+            }
+            log("cap atual = " + cap + " fps (" + mode + ")");
+        }
+
+        static int RunHidden(string file, string args, Action<string> log)
+        {
+            var psi = new ProcessStartInfo(file, args)
+            { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
+            var p = Process.Start(psi);
+            string err = p.StandardError.ReadToEnd(); p.StandardOutput.ReadToEnd();
+            p.WaitForExit(8000);
+            if (log != null && !string.IsNullOrWhiteSpace(err)) log(err.Trim());
+            return p.ExitCode;
+        }
+
+        public static bool IsAutoRegistered()
+        {
+            try { return RunHidden("schtasks", "/Query /TN \"" + TaskName + "\"", null) == 0; }
+            catch { return false; }
+        }
+
+        public static bool RegisterAuto(Action<string> log)
+        {
+            try
+            {
+                string xmlPath = Path.Combine(ToolsDir, "autotask.xml");
+                File.WriteAllText(xmlPath, BuildTaskXml(ExePath), new UnicodeEncoding(false, true));
+                int rc = RunHidden("schtasks", "/Create /TN \"" + TaskName + "\" /XML \"" + xmlPath + "\" /F", log);
+                if (rc != 0) { log("schtasks /Create retornou " + rc); return false; }
+                // ja inicia o watcher agora (sem esperar o proximo logon)
+                try { Process.Start(new ProcessStartInfo(ExePath, "--watch") { UseShellExecute = true }); } catch { }
+                return true;
+            }
+            catch (Exception ex) { log("RegisterAuto: " + ex.Message); return false; }
+        }
+
+        public static bool UnregisterAuto(Action<string> log)
+        {
+            try
+            {
+                RunHidden("schtasks", "/Delete /TN \"" + TaskName + "\" /F", log);
+                // mata o(s) watcher(s) (outras instancias do exe, nao esta GUI)
+                foreach (var pr in Process.GetProcessesByName("GSyncOptimizer"))
+                    if (pr.Id != Environment.ProcessId) { try { pr.Kill(); } catch { } }
+                return true;
+            }
+            catch (Exception ex) { log("UnregisterAuto: " + ex.Message); return false; }
+        }
+
+        static string BuildTaskXml(string exe)
+        {
+            string e = System.Security.SecurityElement.Escape(exe);
+            return
+"<?xml version=\"1.0\" encoding=\"UTF-16\"?>\r\n" +
+"<Task version=\"1.2\" xmlns=\"http://schemas.microsoft.com/windows/2004/02/mit/task\">\r\n" +
+"  <RegistrationInfo><Description>G-SYNC Optimizer auto-cap (reaplica o cap ao trocar de monitor)</Description></RegistrationInfo>\r\n" +
+"  <Triggers><LogonTrigger><Enabled>true</Enabled></LogonTrigger></Triggers>\r\n" +
+"  <Principals><Principal id=\"Author\"><LogonType>InteractiveToken</LogonType><RunLevel>HighestAvailable</RunLevel></Principal></Principals>\r\n" +
+"  <Settings>\r\n" +
+"    <MultipleInstancesPolicy>IgnoreNew</MultipleInstancesPolicy>\r\n" +
+"    <DisallowStartIfOnBatteries>false</DisallowStartIfOnBatteries>\r\n" +
+"    <StopIfGoingOnBatteries>false</StopIfGoingOnBatteries>\r\n" +
+"    <AllowHardTerminate>true</AllowHardTerminate>\r\n" +
+"    <StartWhenAvailable>true</StartWhenAvailable>\r\n" +
+"    <ExecutionTimeLimit>PT0S</ExecutionTimeLimit>\r\n" +
+"    <Enabled>true</Enabled>\r\n" +
+"  </Settings>\r\n" +
+"  <Actions Context=\"Author\">\r\n" +
+"    <Exec><Command>" + e + "</Command><Arguments>--watch</Arguments></Exec>\r\n" +
+"  </Actions>\r\n" +
+"</Task>\r\n";
+        }
+
         // ======== P/Invoke ========
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         struct DISPLAY_DEVICE

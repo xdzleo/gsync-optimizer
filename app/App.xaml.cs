@@ -38,6 +38,17 @@ namespace GSyncOptimizer
                 return;
             }
 
+            // Modo watcher (background, sem janela): reaplica o cap ao trocar de monitor
+            if (e.Args.Contains("--watch"))
+            {
+                ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                AppDomain.CurrentDomain.UnhandledException += (s, ex) => WriteLog("watch FATAL: " + ex.ExceptionObject);
+                WriteLog("watch: iniciado");
+                base.OnStartup(e);
+                StartWatch();
+                return;
+            }
+
             // Captura qualquer erro nao tratado e MOSTRA (em vez de sumir em silencio)
             DispatcherUnhandledException += (s, ex) =>
             {
@@ -64,6 +75,18 @@ namespace GSyncOptimizer
                 MessageBox.Show("Falha ao iniciar:\n\n" + ex.Message, "G-SYNC Optimizer", MessageBoxButton.OK, MessageBoxImage.Error);
                 Shutdown(1);
             }
+        }
+
+        DispatcherTimer _debounce;
+        void StartWatch()
+        {
+            Action<string> log = s => WriteLog("watch: " + s);
+            Engine.WatchApply(log);   // aplica uma vez agora
+            _debounce = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
+            _debounce.Tick += (s, e) => { _debounce.Stop(); try { Engine.WatchApply(log); } catch (Exception ex) { WriteLog("watch err: " + ex.Message); } };
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (s, e) => { WriteLog("watch: tela mudou"); _debounce.Stop(); _debounce.Start(); };
+            Microsoft.Win32.SystemEvents.PowerModeChanged += (s, e) =>
+            { if (e.Mode == Microsoft.Win32.PowerModes.Resume) { _debounce.Stop(); _debounce.Start(); } };
         }
 
         static void RunSelfTest()

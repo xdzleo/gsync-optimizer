@@ -48,6 +48,25 @@ namespace GSyncOptimizer
 
             UpdateSeg();
             BuildChecklist();
+            UpdateAuto();
+        }
+
+        void UpdateAuto()
+        {
+            bool on = Engine.IsAutoRegistered();
+            TxtAuto.Text = on ? "ligado — reaplica sozinho" : "desligado";
+            TxtAuto.Foreground = on ? (Brush)FindResource("bGood") : (Brush)FindResource("bMuted");
+            BtnAuto.Content = on ? "DESATIVAR" : "ATIVAR";
+        }
+
+        void Auto_Click(object sender, RoutedEventArgs e)
+        {
+            if (_busy) return;
+            Engine.SaveMode(_capMode);
+            bool on = Engine.IsAutoRegistered();
+            if (on) { Engine.UnregisterAuto(s => Log(s)); Log("Auto DESLIGADO."); }
+            else { Engine.RegisterAuto(s => Log(s)); Log("Auto LIGADO — reaplico o cap sozinho ao trocar de monitor."); }
+            UpdateAuto();
         }
 
         void UpdateSeg()
@@ -141,6 +160,7 @@ namespace GSyncOptimizer
             _busy = true; BtnApply.IsEnabled = false; BtnApply.Content = "APLICANDO...";
             TxtLog.Text = "Iniciando otimizacao...";
 
+            Engine.SaveMode(_capMode);   // o watcher usa esse modo
             var target = Engine.PickTarget(_mons, _capMode);
             int cap = target != null ? target.Cap : 0;
             bool multi = _mons.Select(m => m.MaxHz).Distinct().Count() > 1;
