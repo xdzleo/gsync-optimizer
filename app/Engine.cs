@@ -301,8 +301,14 @@ namespace GSyncOptimizer
             }
         }
 
+        // ProgramData: compartilhado com o watcher (tarefa elevada acessa)
+        public static string DataDir
+        {
+            get { var d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.CommonApplicationData), "GSyncOptimizer"); Directory.CreateDirectory(d); return d; }
+        }
+
         // guarda o modo de cap escolhido (Primary/Lowest/Highest) pro watcher usar
-        static string ConfigPath => Path.Combine(Path.GetDirectoryName(ToolsDir.TrimEnd('\\')), "config.txt");
+        static string ConfigPath => Path.Combine(DataDir, "config.txt");
         public static void SaveMode(string m) { try { File.WriteAllText(ConfigPath, m); } catch { } }
         public static string LoadMode()
         {
@@ -349,16 +355,38 @@ namespace GSyncOptimizer
             catch { return false; }
         }
 
+        // watcher nativo (Rust) extraido pro ProgramData (acessivel pela tarefa elevada)
+        public static string WatcherPath => Path.Combine(DataDir, "GSyncWatch.exe");
+
+        public static string ExtractWatcher(Action<string> log)
+        {
+            string dst = WatcherPath;
+            try
+            {
+                var asm = System.Reflection.Assembly.GetExecutingAssembly();
+                using (var s = asm.GetManifestResourceStream("GSyncWatch.exe"))
+                {
+                    if (s == null) { log("recurso GSyncWatch.exe ausente"); return dst; }
+                    try { using (var f = File.Create(dst)) s.CopyTo(f); }
+                    catch { /* ja existe e esta rodando = ok */ }
+                }
+            }
+            catch (Exception ex) { log("extrair watcher: " + ex.Message); }
+            return dst;
+        }
+
         public static bool RegisterAuto(Action<string> log)
         {
             try
             {
+                string watcher = ExtractWatcher(log);
+                if (!File.Exists(watcher)) { log("watcher indisponivel"); return false; }
                 string xmlPath = Path.Combine(ToolsDir, "autotask.xml");
-                File.WriteAllText(xmlPath, BuildTaskXml(ExePath), new UnicodeEncoding(false, true));
+                File.WriteAllText(xmlPath, BuildTaskXml(watcher), new UnicodeEncoding(false, true));
                 int rc = RunHidden("schtasks", "/Create /TN \"" + TaskName + "\" /XML \"" + xmlPath + "\" /F", log);
                 if (rc != 0) { log("schtasks /Create retornou " + rc); return false; }
                 // ja inicia o watcher agora (sem esperar o proximo logon)
-                try { Process.Start(new ProcessStartInfo(ExePath, "--watch") { UseShellExecute = true }); } catch { }
+                try { Process.Start(new ProcessStartInfo(watcher) { UseShellExecute = true }); } catch { }
                 return true;
             }
             catch (Exception ex) { log("RegisterAuto: " + ex.Message); return false; }
@@ -369,9 +397,7 @@ namespace GSyncOptimizer
             try
             {
                 RunHidden("schtasks", "/Delete /TN \"" + TaskName + "\" /F", log);
-                // mata o(s) watcher(s) (outras instancias do exe, nao esta GUI)
-                foreach (var pr in Process.GetProcessesByName("GSyncOptimizer"))
-                    if (pr.Id != Environment.ProcessId) { try { pr.Kill(); } catch { } }
+                foreach (var pr in Process.GetProcessesByName("GSyncWatch")) { try { pr.Kill(); } catch { } }
                 return true;
             }
             catch (Exception ex) { log("UnregisterAuto: " + ex.Message); return false; }
@@ -396,7 +422,7 @@ namespace GSyncOptimizer
 "    <Enabled>true</Enabled>\r\n" +
 "  </Settings>\r\n" +
 "  <Actions Context=\"Author\">\r\n" +
-"    <Exec><Command>" + e + "</Command><Arguments>--watch</Arguments></Exec>\r\n" +
+"    <Exec><Command>" + e + "</Command></Exec>\r\n" +
 "  </Actions>\r\n" +
 "</Task>\r\n";
         }

@@ -25,4 +25,11 @@
     <PackageReference Include="System.Management" Version="9.0.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- watcher nativo em Rust (322 KB) embutido no exe -->
+    <EmbeddedResource Include="GSyncWatch.exe">
+      <LogicalName>GSyncWatch.exe</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
 </Project>

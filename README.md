@@ -39,7 +39,9 @@ O app detecta o refresh **máximo real** de cada tela e deixa você escolher tra
 > Depois, dentro de cada jogo, ligue **NVIDIA Reflex = On** (essa parte é in-game e é o que dá o menor input lag — inclusive com Frame Generation).
 
 ### Modo automático (trocar de monitor)
-O cap de FPS é específico do refresh do monitor. Se você troca de monitor (ou de Hz), ligue o botão **AUTO AO TROCAR MONITOR → ATIVAR**: ele registra uma tarefa de logon que roda um processo leve em segundo plano (`--watch`), detecta a troca de tela e **reaplica o cap correto sozinho**. As configs de driver (G-SYNC, V-SYNC, pre-render) já são globais e permanentes. Para desligar, clique **DESATIVAR**.
+O cap de FPS é específico do refresh do monitor. Se você troca de monitor (ou de Hz), ligue o botão **AUTO AO TROCAR MONITOR → ATIVAR**: ele registra uma tarefa de logon que roda um **watcher nativo em Rust** (`GSyncWatch.exe`, ~322 KB, **~4 MB de RAM, 0% CPU**), detecta a troca de tela (`WM_DISPLAYCHANGE`) e **reaplica o cap correto sozinho**. As configs de driver (G-SYNC, V-SYNC, pre-render) já são globais e permanentes. Para desligar, clique **DESATIVAR**.
+
+O watcher fica em `C:\ProgramData\GSyncOptimizer\` (extraído do `.exe`; o código-fonte está em [`watch-rs/`](watch-rs/)). É 100% orientado a evento — não faz polling, só acorda ao trocar de tela / acordar do sleep / no logon.
 
 ## DLSS 4 Multi Frame Generation (MFG 2x/4x)
 

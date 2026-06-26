@@ -113,6 +113,10 @@ namespace GSyncOptimizer
             Console.WriteLine("Cap alvo (primario): " + cap);
             Console.WriteLine("RTSS: " + (Engine.GetRtssDir() ?? "nao instalado"));
 
+            string w = Engine.ExtractWatcher(s => Console.WriteLine("  " + s));
+            Console.WriteLine("watcher extraido: " + w + " (" +
+                (File.Exists(w) ? (new FileInfo(w).Length / 1024) + " KB" : "FALHOU") + ")");
+
             string nip = Engine.BuildNip(cap, Engine.GetRtssDir() == null);
             Console.WriteLine(".nip gerado: " + nip);
             Console.WriteLine(File.ReadAllText(nip));
