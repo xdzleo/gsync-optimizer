@@ -1,8 +1,9 @@
 using System;
-using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Threading;
 
 namespace GSyncOptimizer
 {
@@ -11,6 +12,20 @@ namespace GSyncOptimizer
         [DllImport("kernel32.dll")] static extern bool AttachConsole(int pid);
         [DllImport("kernel32.dll")] static extern bool AllocConsole();
         const int ATTACH_PARENT = -1;
+
+        static string LogPath =>
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                         "GSyncOptimizer", "startup.log");
+
+        static void WriteLog(string s)
+        {
+            try
+            {
+                Directory.CreateDirectory(Path.GetDirectoryName(LogPath));
+                File.AppendAllText(LogPath, DateTime.Now.ToString("HH:mm:ss") + "  " + s + Environment.NewLine);
+            }
+            catch { }
+        }
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -22,7 +37,33 @@ namespace GSyncOptimizer
                 Shutdown(0);
                 return;
             }
+
+            // Captura qualquer erro nao tratado e MOSTRA (em vez de sumir em silencio)
+            DispatcherUnhandledException += (s, ex) =>
+            {
+                WriteLog("UI EXCEPTION: " + ex.Exception);
+                MessageBox.Show(ex.Exception.Message, "G-SYNC Optimizer — erro", MessageBoxButton.OK, MessageBoxImage.Error);
+                ex.Handled = true;
+            };
+            AppDomain.CurrentDomain.UnhandledException += (s, ex) =>
+                WriteLog("FATAL: " + ex.ExceptionObject);
+
+            WriteLog("OnStartup -> criando janela");
             base.OnStartup(e);
+
+            try
+            {
+                var w = new MainWindow();
+                MainWindow = w;
+                w.Show();
+                WriteLog("janela mostrada OK");
+            }
+            catch (Exception ex)
+            {
+                WriteLog("FALHA ao criar janela: " + ex);
+                MessageBox.Show("Falha ao iniciar:\n\n" + ex.Message, "G-SYNC Optimizer", MessageBoxButton.OK, MessageBoxImage.Error);
+                Shutdown(1);
+            }
         }
 
         static void RunSelfTest()
@@ -41,16 +82,12 @@ namespace GSyncOptimizer
             var t = Engine.PickTarget(mons, "Primary");
             int cap = t != null ? t.Cap : 0;
             Console.WriteLine("Cap alvo (primario): " + cap);
+            Console.WriteLine("RTSS: " + (Engine.GetRtssDir() ?? "nao instalado"));
 
-            string rtss = Engine.GetRtssDir();
-            Console.WriteLine("RTSS: " + (rtss ?? "nao instalado"));
-
-            // gera o .nip (sem aplicar) e mostra
-            string nip = Engine.BuildNip(cap, rtss == null);
-            Console.WriteLine(".nip gerado em: " + nip);
-            Console.WriteLine("--- conteudo ---");
-            Console.WriteLine(System.IO.File.ReadAllText(nip));
-            Console.WriteLine("=== OK (nada foi aplicado no driver) ===");
+            string nip = Engine.BuildNip(cap, Engine.GetRtssDir() == null);
+            Console.WriteLine(".nip gerado: " + nip);
+            Console.WriteLine(File.ReadAllText(nip));
+            Console.WriteLine("=== OK (nada aplicado) ===");
         }
     }
 }
