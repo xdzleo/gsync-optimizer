@@ -77,13 +77,19 @@ namespace GSyncOptimizer
             }
         }
 
+        [DllImport("kernel32.dll")] static extern IntPtr GetCurrentProcess();
+        [DllImport("kernel32.dll")] static extern bool SetProcessWorkingSetSize(IntPtr h, IntPtr min, IntPtr max);
+        // pede pro Windows liberar a RAM ociosa (working set cai pra poucos MB)
+        static void Trim() { try { SetProcessWorkingSetSize(GetCurrentProcess(), (IntPtr)(-1), (IntPtr)(-1)); } catch { } }
+
         DispatcherTimer _debounce;
         void StartWatch()
         {
             Action<string> log = s => WriteLog("watch: " + s);
             Engine.WatchApply(log);   // aplica uma vez agora
+            Trim();
             _debounce = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1.5) };
-            _debounce.Tick += (s, e) => { _debounce.Stop(); try { Engine.WatchApply(log); } catch (Exception ex) { WriteLog("watch err: " + ex.Message); } };
+            _debounce.Tick += (s, e) => { _debounce.Stop(); try { Engine.WatchApply(log); } catch (Exception ex) { WriteLog("watch err: " + ex.Message); } Trim(); };
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged += (s, e) => { WriteLog("watch: tela mudou"); _debounce.Stop(); _debounce.Start(); };
             Microsoft.Win32.SystemEvents.PowerModeChanged += (s, e) =>
             { if (e.Mode == Microsoft.Win32.PowerModes.Resume) { _debounce.Stop(); _debounce.Start(); } };
