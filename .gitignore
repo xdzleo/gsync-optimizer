@@ -1,0 +1,8 @@
+# build
+app/bin/
+app/obj/
+dist/
+**/tools/
+*.nip
+selftest.txt
+*.zip
